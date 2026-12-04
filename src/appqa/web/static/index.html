@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>appqa</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --text: #1b1f24; --muted: #6a7380; --line: #e3e6ea;
+    --accent: #2f6fde; --accent-text: #fff; --soft: #eef1f5;
+    --pass: #1f8a4c; --pass-bg: #e5f5ec; --fail: #c93636; --fail-bg: #fbeaea;
+    --warn: #9a6a00; --warn-bg: #fdf3dc; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121417; --panel: #1b1e23; --text: #e6e8eb; --muted: #949ca7; --line: #2c3037;
+      --accent: #5b8ff0; --soft: #252930;
+      --pass: #5fcf8e; --pass-bg: #18301f; --fail: #f07a7a; --fail-bg: #3a1d1d;
+      --warn: #e6b450; --warn-bg: #352a12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+  aside { border-right: 1px solid var(--line); background: var(--panel); padding: 20px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .brand { font-weight: 700; font-size: 17px; padding: 0 6px; }
+  .brand small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+  .plist { display: flex; flex-direction: column; gap: 2px; }
+  .pitem { text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; cursor: pointer; }
+  .pitem:hover { background: var(--soft); }
+  .pitem.active { background: var(--soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .pitem .meta { font-size: 12px; color: var(--muted); }
+  main { padding: 28px 32px; max-width: 1180px; width: 100%; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 14px; }
+  h3 { font-size: 13px; margin: 18px 0 10px; color: var(--muted); font-weight: 600; }
+  .path { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+  .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 22px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .field { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .field label { color: var(--muted); font-size: 13px; }
+  input, select { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hint { font-size: 12px; color: var(--muted); margin: -4px 0 10px 140px; }
+  .hint.warn { color: var(--warn); }
+  .btn { border: 1px solid var(--line); background: var(--panel); padding: 7px 14px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.danger { color: var(--fail); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: none; padding: 7px 14px; cursor: pointer; }
+  .seg button.on { background: var(--soft); font-weight: 600; }
+  .chip { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 99px; background: var(--soft); color: var(--muted); margin-right: 4px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; }
+  .badge.pass { color: var(--pass); background: var(--pass-bg); }
+  .badge.crash, .badge.error, .badge.build_failed, .badge.failed { color: var(--fail); background: var(--fail-bg); }
+  .badge.running { color: var(--warn); background: var(--warn-bg); }
+  .log { font-family: var(--mono); font-size: 12px; background: var(--soft); border-radius: 8px; padding: 12px; height: 220px; overflow: auto; white-space: pre-wrap; margin-top: 14px; }
+  .runs { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+  .run-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+  .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .res { display: grid; grid-template-columns: 92px 1fr; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .res > div { min-width: 0; overflow-wrap: anywhere; }
+  .res img { width: 92px; border-radius: 8px; border: 1px solid var(--line); cursor: zoom-in; display: block; }
+  .res .noimg { width: 92px; height: 180px; border-radius: 8px; background: var(--soft); display: grid; place-items: center; color: var(--muted); font-size: 11px; }
+  .res .title { display: flex; gap: 8px; align-items: center; font-weight: 600; margin-bottom: 4px; }
+  .res .info { font-size: 12px; color: var(--muted); }
+  .res .msg { font-size: 12px; margin-top: 6px; white-space: pre-wrap; max-height: 90px; overflow: auto; }
+  .res .warnbox { font-size: 12px; color: var(--warn); background: var(--warn-bg); border-radius: 6px; padding: 6px 8px; margin-top: 6px; }
+  .res .links a { font-size: 12px; margin-right: 10px; color: var(--accent); }
+  .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: none; place-items: center; padding: 16px; }
+  .modal.open { display: grid; }
+  .modal .card { width: min(520px, 100%); }
+  .zoom { position: fixed; inset: 0; background: rgba(0,0,0,.75); display: none; place-items: center; cursor: zoom-out; }
+  .zoom.open { display: grid; }
+  .zoom img { max-height: 92vh; max-width: 92vw; border-radius: 12px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px; display: none; max-width: 90vw; }
+  .muted { color: var(--muted); }
+  .spec-card { margin-bottom: 18px; }
+  .spec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .spec-head h2 { margin: 0; }
+  .specs { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .spec { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 9px; }
+  .spec .ext { font-size: 11px; font-weight: 700; text-align: center; padding: 6px 0; border-radius: 6px; background: var(--soft); color: var(--muted); }
+  .spec .ext.figma { color: #a259ff; }
+  .spec .ext.pdf { color: var(--fail); }
+  .spec .ext.ppt, .spec .ext.pptx, .spec .ext.key { color: #d2691e; }
+  .spec .name { font-weight: 500; overflow-wrap: anywhere; }
+  .spec .name a { color: inherit; text-decoration: none; }
+  .spec .name a:hover { text-decoration: underline; }
+  .spec .sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+  .add-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 16px; text-align: center; color: var(--muted); font-size: 13px; cursor: pointer; display: grid; place-items: center; min-height: 92px; }
+  .drop:hover, .drop.over { border-color: var(--accent); color: var(--text); background: var(--soft); }
+  .figma-box { border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .figma-box .muted { font-size: 12px; }
+  .linkbtn { border: 0; background: none; color: var(--accent); cursor: pointer; padding: 0; font-size: 12px; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    aside { border-right: 0; border-bottom: 1px solid var(--line); }
+    main { padding: 20px 16px; }
+    .grid { grid-template-columns: 1fr; }
+    .field { grid-template-columns: 1fr; gap: 4px; }
+    .hint { margin-left: 0; }
+    .add-row { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">appqa<small>Android · iOS 앱 QA</small></div>
+    <button class="btn primary" onclick="openAdd()">+ 프로젝트 추가</button>
+    <div class="plist" id="plist"></div>
+  </aside>
+  <main id="main"><div class="empty">왼쪽에서 프로젝트를 선택하거나 새로 추가하세요.</div></main>
+</div>
+
+<div class="modal" id="addModal">
+  <div class="card">
+    <h2>프로젝트 추가</h2>
+    <div class="field"><label>프로젝트 폴더</label>
+      <div class="row"><input id="addPath" placeholder="/Users/.../my-app"><button class="btn" onclick="pickFolder()">선택…</button></div>
+    </div>
+    <div class="field"><label>이름 (선택)</label><input id="addName" placeholder="비우면 폴더 이름"></div>
+    <p class="muted" style="font-size:12px">Android(Gradle), iOS(Xcode), Flutter, React Native 프로젝트를 자동으로 인식합니다.</p>
+    <div class="row" style="justify-content:flex-end">
+      <button class="btn" onclick="closeAdd()">취소</button>
+      <button class="btn primary" onclick="addProject()">등록</button>
+    </div>
+  </div>
+</div>
+<div class="zoom" id="zoom" onclick="this.classList.remove('open')"><img id="zoomImg" alt=""></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const state = { projects: [], selected: null, devices: null, agents: null, settings: null, platform: "all", logSize: 0, polling: null };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const STATUS = { pass: "통과", crash: "크래시", error: "오류", build_failed: "빌드 실패", running: "실행 중", done: "완료", failed: "실패" };
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(data?.detail || res.statusText);
+  return data;
+}
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(t._h); t._h = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+async function loadProjects() {
+  state.projects = await api("/api/projects");
+  $("plist").innerHTML = state.projects.map((p) => `
+    <button class="pitem ${p.name === state.selected ? "active" : ""}" onclick="select('${esc(p.name)}')">
+      <div>${esc(p.name)}</div>
+      <div class="meta">${esc(p.kind || "인식 실패")} · ${p.platforms.map((x) => x === "ios" ? "iOS" : "Android").join(", ") || "-"} · 기획서 ${p.specs.length}</div>
+    </button>`).join("") || `<div class="muted" style="padding:6px">등록된 프로젝트가 없습니다.</div>`;
+}
+
+async function select(name) {
+  state.selected = name;
+  await loadProjects();
+  render();
+}
+
+function project() { return state.projects.find((p) => p.name === state.selected); }
+
+function render() {
+  const p = project();
+  if (!p) { $("main").innerHTML = `<div class="empty">왼쪽에서 프로젝트를 선택하거나 새로 추가하세요.</div>`; return; }
+  const d = state.devices || { avds: [], ios_runtimes: [], simulators: [], errors: [] };
+  const has = (x) => p.platforms.includes(x);
+  if (!["all", ...p.platforms].includes(state.platform)) state.platform = "all";
+
+  $("main").innerHTML = `
+    <div class="head">
+      <div><h1>${esc(p.name)}</h1><div class="path">${esc(p.path)}</div>
+        <div style="margin-top:6px"><span class="chip">${esc(p.kind || "?")}</span>${p.platforms.map((x) => `<span class="chip">${x === "ios" ? "iOS" : "Android"}</span>`).join("")}</div>
+        ${p.error ? `<div class="hint warn" style="margin:6px 0 0">${esc(p.error)}</div>` : ""}
+      </div>
+      <button class="btn danger" onclick="removeProject()">등록 해제</button>
+    </div>
+    <div class="card spec-card" id="specCard">${specCard(p)}</div>
+    <div class="grid">
+      <div class="card">
+        <h2>테스트 환경</h2>
+        <h3>AI 에이전트</h3>
+        <div class="field"><label>에이전트</label>
+          <div class="row"><select id="agent" oninput="hints()">${agentOptions(p.agent)}</select>
+          <button class="btn" title="설치된 에이전트 다시 찾기" onclick="refreshAgents()">↻</button></div>
+        </div>
+        <div class="hint" id="agentHint"></div>
+        ${has("android") ? `
+          <h3>Android</h3>
+          <div class="field"><label>최소 API 레벨</label><input id="aMin" type="number" min="1" value="${p.android.min_os ?? ""}" placeholder="비우면 앱의 minSdk" oninput="hints()"></div>
+          <div class="hint" id="aHint"></div>
+          <div class="field"><label>에뮬레이터</label><select id="aAvd" oninput="hints()">
+            <option value="">자동 (최소 API 기준)</option>
+            ${d.avds.map((a) => `<option value="${esc(a.name)}" ${a.name === p.android.avd ? "selected" : ""}>${esc(a.name)} · API ${a.api}</option>`).join("")}
+          </select></div>` : ""}
+        ${has("ios") ? `
+          <h3>iOS</h3>
+          <div class="field"><label>최소 iOS 버전</label><input id="iMin" list="iosVersions" value="${esc(p.ios.min_os ?? "")}" placeholder="비우면 앱의 MinimumOSVersion" oninput="hints()"></div>
+          <datalist id="iosVersions">${d.ios_runtimes.map((v) => `<option value="${esc(v)}">`).join("")}</datalist>
+          <div class="hint" id="iHint"></div>
+          <div class="field"><label>시뮬레이터</label><select id="iSim" oninput="hints()">
+            <option value="">자동 (최소 iOS 기준)</option>
+            ${d.simulators.map((s) => `<option value="${esc(s.udid)}" ${[s.udid, s.name].includes(p.ios.simulator) ? "selected" : ""}>${esc(s.name)} · iOS ${esc(s.os)}</option>`).join("")}
+          </select></div>
+          <div class="field"><label>Scheme</label><input id="iScheme" value="${esc(p.ios.scheme ?? "")}" placeholder="비우면 자동 선택"></div>` : ""}
+        <h3>실행</h3>
+        <div class="field"><label>크래시 확인 대기</label><input id="wait" type="number" min="1" step="1" value="${p.wait}"></div>
+        ${d.errors.map((e) => `<div class="hint warn" style="margin-left:0">${esc(e)}</div>`).join("")}
+        <div class="row" style="justify-content:flex-end; margin-top:6px"><button class="btn primary" onclick="save()">설정 저장</button></div>
+      </div>
+      <div class="card">
+        <h2>테스트 실행</h2>
+        <div class="row" style="justify-content:space-between">
+          <div class="seg">
+            ${["all", ...p.platforms].map((x) => `<button class="${state.platform === x ? "on" : ""}" onclick="setPlatform('${x}')">${{ all: "전체", android: "Android", ios: "iOS" }[x]}</button>`).join("")}
+          </div>
+          <button class="btn primary" id="runBtn" onclick="run()">실행</button>
+        </div>
+        <p class="muted" style="font-size:12px; margin:12px 0 0">빌드 → 최소 OS 기기 준비 → 설치 → 실행 → 크래시 확인 순서로 진행합니다. 첫 빌드는 오래 걸릴 수 있습니다.</p>
+        <div id="jobStatus" style="margin-top:12px"></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+    <h2 style="margin-top:28px">테스트 결과</h2>
+    <div class="runs" id="runs"><div class="muted">불러오는 중…</div></div>`;
+  renderSpecs();
+  hints();
+  loadRuns();
+  pollJob(true);
+}
+
+function agentOptions(selected) {
+  const ag = state.agents;
+  if (!ag) return `<option value="${esc(selected)}">불러오는 중…</option>`;
+  const opts = ag.installed.map((a) => `<option value="${esc(a.id)}" ${a.id === selected ? "selected" : ""}>${esc(a.name)}${a.id === ag.default ? " (기본)" : ""}</option>`);
+  // 설정된 에이전트가 이 맥에 없으면 목록에 표시만 해 둔다.
+  if (!ag.installed.some((a) => a.id === selected)) {
+    const known = ag.known.find((k) => k.id === selected);
+    opts.unshift(`<option value="${esc(selected)}" selected>${esc(known ? known.name : selected)} (설치 안 됨)</option>`);
+  }
+  return opts.join("");
+}
+
+async function refreshAgents() {
+  const current = $("agent")?.value;
+  state.agents = await api("/api/agents?refresh=true").catch(() => state.agents);
+  if ($("agent")) { $("agent").innerHTML = agentOptions(current); hints(); }
+  toast(`설치된 에이전트 ${state.agents?.installed.length ?? 0}개를 찾았습니다.`);
+}
+
+const SIZE = (n) => n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+function specCard(p) {
+  const tokenSet = state.settings?.figma_token_set;
+  const items = p.specs.map((s, i) => {
+    const ext = s.type === "figma" ? "figma" : s.title.split(".").pop().toLowerCase();
+    const href = s.type === "figma" ? s.url : `/api/projects/${encodeURIComponent(p.name)}/specs/${i}/file`;
+    const sub = s.type === "figma" ? s.url : (s.exists ? SIZE(s.size) : "파일 없음");
+    return `<div class="spec">
+      <div class="ext ${esc(ext)}">${esc(ext === "figma" ? "Figma" : ext.toUpperCase())}</div>
+      <div><div class="name"><a href="${esc(href)}" target="_blank">${esc(s.title)}</a></div><div class="sub">${esc(sub)} · ${esc(s.added_at || "")}</div></div>
+      <button class="btn danger" onclick="removeSpec(${i})">삭제</button>
+    </div>`;
+  }).join("");
+  return `
+    <div class="spec-head">
+      <h2>테스트 기준 기획서</h2>
+      <span class="muted" style="font-size:12px">AI 에이전트가 이 기획서에서 화면별 기대 결과를 뽑아 실제 앱과 비교합니다.</span>
+    </div>
+    ${items ? `<div class="specs">${items}</div>` : `<div class="hint warn" style="margin:0 0 14px">등록된 기획서가 없습니다. 기획서가 없으면 앱 실행·크래시 여부만 확인합니다.</div>`}
+    <div class="add-row">
+      <label class="drop" id="drop">
+        <input type="file" id="specFiles" multiple accept=".pdf,.ppt,.pptx,.key,.png,.jpg,.jpeg" hidden onchange="uploadSpecs(this.files)">
+        <div><strong>PDF · PPT 파일</strong>을 끌어다 놓거나 클릭해서 선택<br><span style="font-size:12px">Keynote, 화면 이미지(PNG·JPG)도 가능</span></div>
+      </label>
+      <div class="figma-box">
+        <div class="row"><input id="figmaUrl" placeholder="https://www.figma.com/design/..." onkeydown="if(event.key==='Enter')addFigma()"><button class="btn" onclick="addFigma()">Figma 추가</button></div>
+        ${tokenSet
+          ? `<div class="muted">Figma 토큰 설정됨 · <button class="linkbtn" onclick="editToken()">변경</button></div>`
+          : `<div class="row"><input id="figmaToken" type="password" placeholder="Figma 개인 액세스 토큰 (figd_...)"><button class="btn" onclick="saveToken()">저장</button></div>
+             <div class="muted">Figma 설정 → Security → Personal access tokens에서 발급합니다. 이 맥의 .appqa/settings.json에만 저장됩니다.</div>`}
+      </div>
+    </div>`;
+}
+
+function renderSpecs() {
+  const p = project(); if (!p || !$("specCard")) return;
+  $("specCard").innerHTML = specCard(p);
+  const drop = $("drop");
+  drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("over"); uploadSpecs(e.dataTransfer.files); };
+}
+
+function applyProject(p) {
+  state.projects = state.projects.map((x) => (x.name === p.name ? p : x));
+  renderSpecs(); loadProjects();
+}
+
+async function uploadSpecs(files) {
+  if (!files.length) return;
+  const form = new FormData();
+  [...files].forEach((f) => form.append("files", f));
+  const res = await fetch(`/api/projects/${encodeURIComponent(state.selected)}/specs/files`, { method: "POST", body: form });
+  const data = await res.json();
+  if (!res.ok) return toast(data.detail || "업로드 실패");
+  applyProject(data.project);
+  toast(data.errors.length ? data.errors.join(" / ") : `기획서 ${files.length}개를 추가했습니다.`);
+}
+
+async function addFigma() {
+  const url = $("figmaUrl").value.trim(); if (!url) return;
+  try {
+    const data = await api(`/api/projects/${encodeURIComponent(state.selected)}/specs/figma`, { method: "POST", body: JSON.stringify({ url }) });
+    applyProject(data.project);
+    toast(data.warning || "Figma 기획서를 추가했습니다.");
+  } catch (e) { toast(e.message); }
+}
+
+async function removeSpec(i) {
+  const s = project().specs[i];
+  if (!confirm(`'${s.title}' 기획서를 삭제할까요?${s.type === "file" ? " (복사해 둔 파일도 지워집니다)" : ""}`)) return;
+  applyProject(await api(`/api/projects/${encodeURIComponent(state.selected)}/specs/${i}`, { method: "DELETE" }));
+}
+
+async function saveToken() {
+  const token = $("figmaToken").value.trim(); if (!token) return;
+  state.settings = await api("/api/settings", { method: "PUT", body: JSON.stringify({ figma_token: token }) });
+  renderSpecs(); toast("Figma 토큰을 저장했습니다.");
+}
+
+function editToken() {
+  state.settings = { ...state.settings, figma_token_set: false };
+  renderSpecs();
+}
+
+function hints() {
+  const ah0 = $("agentHint"), sel = $("agent");
+  if (ah0 && sel && state.agents) {
+    const a = state.agents.installed.find((x) => x.id === sel.value);
+    ah0.className = a ? "hint" : "hint warn";
+    ah0.textContent = a ? `${a.version || "버전 정보 없음"} · ${a.path}` : "이 맥에 설치되어 있지 않습니다. 설치하거나 다른 에이전트를 선택하세요.";
+  }
+  const d = state.devices; if (!d) return;
+  const a = $("aMin"), ah = $("aHint");
+  if (a && ah) {
+    const api = parseInt(a.value), avd = $("aAvd").value;
+    const apis = [...new Set(d.avds.map((x) => x.api))].sort((x, y) => x - y);
+    if (avd) { ah.className = "hint"; ah.textContent = "선택한 에뮬레이터가 최소 API 설정보다 우선합니다."; }
+    else if (!api) { ah.className = "hint"; ah.textContent = `설치된 에뮬레이터 API: ${apis.join(", ") || "없음"}`; }
+    else if (apis.includes(api)) { ah.className = "hint"; ah.textContent = `API ${api} 에뮬레이터로 테스트합니다.`; }
+    else {
+      const up = apis.find((x) => x > api);
+      ah.className = "hint warn";
+      ah.textContent = `API ${api} 에뮬레이터가 없습니다. ` + (up ? `시스템 이미지가 없으면 API ${up}로 대신 테스트합니다.` : `API ${api} 이상의 에뮬레이터가 필요합니다.`);
+    }
+  }
+  const i = $("iMin"), ih = $("iHint");
+  if (i && ih) {
+    const major = parseInt(i.value), sim = $("iSim").value;
+    const majors = d.ios_runtimes.map((v) => parseInt(v));
+    if (sim) { ih.className = "hint"; ih.textContent = "선택한 시뮬레이터가 최소 iOS 설정보다 우선합니다."; }
+    else if (!major) { ih.className = "hint"; ih.textContent = `설치된 iOS 런타임: ${d.ios_runtimes.join(", ") || "없음"}`; }
+    else if (majors.includes(major)) { ih.className = "hint"; ih.textContent = `iOS ${major}.x 시뮬레이터로 테스트합니다.`; }
+    else {
+      const up = d.ios_runtimes.find((v) => parseInt(v) > major);
+      ih.className = "hint warn";
+      ih.textContent = `iOS ${i.value} 런타임이 없습니다. ` + (up ? `iOS ${up}로 대신 테스트합니다.` : `iOS ${i.value} 이상 런타임이 필요합니다.`);
+    }
+  }
+}
+
+async function save() {
+  const val = (id) => ($(id) ? $(id).value.trim() : "");
+  const body = {
+    wait: parseFloat(val("wait")) || 5,
+    agent: val("agent") || state.agents?.default || "claude",
+    android: { min_os: parseInt(val("aMin")) || null, avd: val("aAvd") || null },
+    ios: { min_os: val("iMin") || null, simulator: val("iSim") || null, scheme: val("iScheme") || null },
+  };
+  try {
+    await api(`/api/projects/${encodeURIComponent(state.selected)}`, { method: "PUT", body: JSON.stringify(body) });
+    await loadProjects(); toast("설정을 저장했습니다.");
+  } catch (e) { toast(e.message); }
+}
+
+function setPlatform(x) {
+  state.platform = x;
+  document.querySelectorAll(".seg button").forEach((b, i) => b.classList.toggle("on", ["all", ...project().platforms][i] === x));
+}
+
+async function run() {
+  try {
+    await save();
+    await api(`/api/projects/${encodeURIComponent(state.selected)}/run`, { method: "POST", body: JSON.stringify({ platform: state.platform }) });
+    $("log").textContent = ""; state.logSize = 0;
+    pollJob(true);
+  } catch (e) { toast(e.message); }
+}
+
+async function pollJob(reset) {
+  if (reset) { state.logSize = 0; if ($("log")) $("log").textContent = ""; }
+  clearTimeout(state.polling);
+  const job = await api(`/api/job?since=${state.logSize}`).catch(() => null);
+  const btn = $("runBtn"), status = $("jobStatus"), log = $("log");
+  if (!btn) return;
+  const mine = job && job.project === state.selected;
+  const busy = job && job.status === "running";
+  btn.disabled = !!busy;
+  if (busy && !mine) status.innerHTML = `<span class="badge running">다른 프로젝트(${esc(job.project)}) 실행 중</span>`;
+  else if (mine) status.innerHTML = `<span class="badge ${job.status}">${STATUS[job.status]}</span> <span class="muted" style="font-size:12px">${esc(job.out_dir)}</span>`;
+  else status.innerHTML = "";
+  if (mine && job.log.length) {
+    log.textContent += job.log.join("\n") + "\n";
+    log.scrollTop = log.scrollHeight;
+    state.logSize = job.log_size;
+  }
+  if (busy) state.polling = setTimeout(() => pollJob(false), 1000);
+  else if (mine && state.wasBusy) loadRuns();
+  state.wasBusy = busy;
+}
+
+async function loadRuns() {
+  const runs = await api(`/api/runs?project=${encodeURIComponent(state.selected)}`);
+  const el = $("runs"); if (!el) return;
+  el.innerHTML = runs.map((r) => `
+    <div class="card">
+      <div class="run-head"><span>${esc(r.finished_at || r.id)}</span><span class="path">runs/${esc(r.id)}</span></div>
+      <div class="results">${r.results.map(resultCard).join("")}</div>
+    </div>`).join("") || `<div class="muted">아직 실행 결과가 없습니다.</div>`;
+}
+
+function resultCard(x) {
+  const a = x.artifacts;
+  const links = [["build_log", "빌드 로그"], ["logcat", "logcat"], ["crash", "크래시 로그"]]
+    .filter(([k]) => a[k]).map(([k, t]) => `<a href="${a[k]}" target="_blank">${t}</a>`).join("");
+  const os = x.os_tested ? `${esc(x.os_tested)} <span class="muted">(목표 ${esc(x.os_target)})</span>` : esc(x.os_target || "");
+  return `<div class="res">
+    ${a.screenshot ? `<img src="${a.screenshot}" alt="실행 화면" onclick="zoom(this.src)">` : `<div class="noimg">스크린샷 없음</div>`}
+    <div>
+      <div class="title">${x.platform === "ios" ? "iOS" : "Android"} <span class="badge ${x.status}">${STATUS[x.status] || x.status}</span></div>
+      <div class="info">${esc(x.app_id)}</div>
+      <div class="info">${os}</div>
+      <div class="info">${esc(x.device)}</div>
+      ${x.warning ? `<div class="warnbox">${esc(x.warning)}</div>` : ""}
+      ${x.status !== "pass" && x.message ? `<div class="msg">${esc(x.message)}</div>` : ""}
+      <div class="links" style="margin-top:6px">${links}</div>
+    </div>
+  </div>`;
+}
+
+function zoom(src) { $("zoomImg").src = src; $("zoom").classList.add("open"); }
+
+function openAdd() { $("addPath").value = ""; $("addName").value = ""; $("addModal").classList.add("open"); }
+function closeAdd() { $("addModal").classList.remove("open"); }
+async function pickFolder() {
+  const { path } = await api("/api/pick-folder", { method: "POST" });
+  if (path) $("addPath").value = path;
+}
+async function addProject() {
+  try {
+    const p = await api("/api/projects", { method: "POST", body: JSON.stringify({ path: $("addPath").value.trim(), name: $("addName").value.trim() || null }) });
+    closeAdd(); toast(`${p.name} 프로젝트를 등록했습니다.`); select(p.name);
+  } catch (e) { toast(e.message); }
+}
+async function removeProject() {
+  if (!confirm(`'${state.selected}' 등록을 해제할까요? (앱 프로젝트와 테스트 결과는 지워지지 않습니다)`)) return;
+  await api(`/api/projects/${encodeURIComponent(state.selected)}`, { method: "DELETE" });
+  state.selected = null; await loadProjects(); render();
+}
+
+(async () => {
+  await loadProjects();
+  if (state.projects.length) select(state.projects[0].name);
+  [state.devices, state.agents, state.settings] = await Promise.all([
+    api("/api/devices").catch(() => null),
+    api("/api/agents").catch(() => null),
+    api("/api/settings").catch(() => null),
+  ]);
+  if (state.selected) render();
+})();
+</script>
+</body>
+</html>

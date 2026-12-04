@@ -1,0 +1,13 @@
+[project]
+name = "appqa"
+version = "0.1.0"
+description = "기획서 기반 Android/iOS 앱 자동 QA 도구"
+requires-python = ">=3.11"
+dependencies = ["typer>=0.12", "fastapi>=0.115", "uvicorn>=0.30", "python-multipart>=0.0.9"]
+
+[project.scripts]
+appqa = "appqa.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
